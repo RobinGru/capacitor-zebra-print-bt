@@ -1,25 +1,18 @@
 import { WebPlugin } from '@capacitor/core';
-import { ZebraDiscoveryResult, ZebraPrinterStatus, CapacitorZebraPrinterBTPlugin } from './definitions';
+import type { CapacitorZebraPrinterBTPlugin, ZebraDiscoveryResult, ZebraPrinterStatus } from './definitions';
 export declare class CapacitorZebraPrinterBTWeb extends WebPlugin implements CapacitorZebraPrinterBTPlugin {
-    private printers;
-    private connectedPrinter;
-    constructor();
-    echo(options: {
+    echo({ value }: {
         value: string;
     }): Promise<{
         value: string;
     }>;
     discover(): Promise<ZebraDiscoveryResult>;
     printerStatus(): Promise<ZebraPrinterStatus>;
-    print(options: {
-        cpcl: string;
-    }): Promise<any>;
+    print(): Promise<void>;
     isConnected(): Promise<{
         connected: boolean;
     }>;
-    connect(options: {
-        MACAddress: string;
-    }): Promise<{
+    connect(): Promise<{
         success: boolean;
     }>;
     disconnect(): Promise<void>;

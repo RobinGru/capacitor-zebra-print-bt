@@ -1,32 +1,26 @@
-<!DOCTYPE html>
-<html lang="en" dir="ltr">
+<!doctype html>
+<html lang="de">
   <head>
     <meta charset="UTF-8" />
-    <title>Awesome Capacitor App</title>
-    <meta
-      name="viewport"
-      content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
-    />
-    <meta name="format-detection" content="telephone=no" />
-    <meta name="msapplication-tap-highlight" content="no" />
-
-    <script
-      type="module"
-      src="https://unpkg.com/@ionic/pwa-elements@latest/dist/ionicpwaelements/ionicpwaelements.esm.js"
-    ></script>
-    <script
-      nomodule
-      src="https://unpkg.com/@ionic/pwa-elements@latest/dist/ionicpwaelements/ionicpwaelements.js"
-    ></script>
-
-    <link rel="icon" type="image/x-icon" href="./assets/icon/favicon.ico" />
-    <link rel="manifest" href="./manifest.json" />
-    <link rel="stylesheet" href="./css/style.css" />
-    <meta name="theme-color" content="#31d53d" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zebra-Drucker testen</title>
   </head>
   <body>
-    <capacitor-welcome></capacitor-welcome>
-
-    <script src="./js/capacitor-welcome.js" type="module"></script>
+    <main>
+      <h1>Zebra-Drucker testen</h1>
+      <p>Kopple den Drucker zuerst in den Android-Einstellungen. Im Browser ist kein Bluetooth-Druck möglich.</p>
+      <button id="discover" type="button">Gekoppelte Geräte anzeigen</button>
+      <label for="printer">Bluetooth-Adresse</label>
+      <input id="printer" list="printers" spellcheck="false" placeholder="00:11:22:33:44:55" />
+      <datalist id="printers"></datalist>
+      <button id="connect" type="button">Verbinden</button>
+      <button id="status" type="button">Status prüfen</button>
+      <button id="disconnect" type="button">Trennen</button>
+      <label for="cpcl">CPCL-Druckdaten</label>
+      <textarea id="cpcl" rows="5"></textarea>
+      <button id="print" type="button">Drucken</button>
+      <pre id="result" aria-live="polite"></pre>
+    </main>
+    <script type="module" src="./js/main.js"></script>
   </body>
 </html>

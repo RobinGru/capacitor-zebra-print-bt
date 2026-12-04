@@ -1,256 +1,315 @@
 package com.iparq.plugins.capacitor.zebra.bt;
 
-import com.getcapacitor.JSObject;
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.os.Build;
+import android.util.Log;
 import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
-
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.util.Log;
-
 import com.zebra.sdk.comm.BluetoothConnection;
-import com.zebra.sdk.comm.Connection;
 import com.zebra.sdk.comm.ConnectionException;
-import com.zebra.sdk.printer.PrinterLanguage;
 import com.zebra.sdk.printer.PrinterStatus;
+import com.zebra.sdk.printer.ZebraPrinter;
 import com.zebra.sdk.printer.ZebraPrinterFactory;
-import com.zebra.sdk.printer.ZebraPrinterLanguageUnknownException;
-
-import org.json.JSONArray;
-
-import java.util.Iterator;
-import java.util.Set;
+import java.util.Locale;
 
 @CapacitorPlugin(
     name = "CapacitorZebraPrinterBT",
     permissions = {
-        @Permission(alias = "bluetooth", strings = {
-            "android.permission.ACCESS_FINE_LOCATION",
-            "android.permission.ACCESS_COARSE_LOCATION",
-            "android.permission.BLUETOOTH",
-            "android.permission.BLUETOOTH_ADMIN",
-            "android.permission.BLUETOOTH_CONNECT",
-            "android.permission.BLUETOOTH_SCAN",
-        }),
+        @Permission(alias = "bluetoothConnect", strings = { Manifest.permission.BLUETOOTH_CONNECT }),
+        @Permission(alias = "bluetoothScan", strings = { Manifest.permission.BLUETOOTH_SCAN })
     }
 )
 public class CapacitorZebraPrinterBTPlugin extends Plugin {
-    private Connection printerConnection;
-    private com.zebra.sdk.printer.ZebraPrinter printer;
-    private String macAddress;
 
-    private CapacitorZebraPrinterBT implementation = new CapacitorZebraPrinterBT();
+    private static final String TAG = "ZebraPrinter";
+    private static final String CONNECT = "bluetoothConnect";
+    private static final String SCAN = "bluetoothScan";
+    private final PrinterSession<PrinterStatus, Exception> session = new PrinterSession<>();
+    private volatile boolean destroyed;
 
     @PluginMethod
     public void echo(PluginCall call) {
-        String value = call.getString("value");
-
-        JSObject ret = new JSObject();
-        ret.put("value", implementation.echo(value));
-        call.resolve(ret);
+        JSObject result = new JSObject();
+        result.put("value", call.getString("value", ""));
+        call.resolve(result);
     }
 
-    @PluginMethod()
-    public void print(PluginCall call) {
-        String message = call.getString("cpcl");
-        if (!isConnected()) {
-            call.reject("Printer Not Connected");
-        } else {
-            if (this.printCPCL(message)) {
-                call.resolve();
-            } else {
-                call.reject("Print error");
-            }
+    @PluginMethod
+    public void discover(PluginCall call) {
+        if (!isActive(call)) {
+            return;
         }
-    }
-
-    @PluginMethod()
-    public void isConnected(PluginCall call) {
-        JSObject ret = new JSObject();
-        ret.put("connected", this.isConnected());
-        call.resolve(ret);
-    }
-
-    @PluginMethod()
-    public void connect(PluginCall call) {
-        if (getPermissionState("bluetooth") != PermissionState.GRANTED) {
-            requestAllPermissions(call, "bluetoothConnectPermissionCallback");
-        } else {
-            String address = call.getString("MACAddress");
-            com.zebra.sdk.printer.ZebraPrinter printer = this.connect(address);
-            JSObject ret = new JSObject();
-            ret.put("success", printer != null);
-            call.resolve(ret);
+        if (!hasBluetoothPermission(CONNECT)) {
+            requestPermissionForAlias(CONNECT, call, "discoverPermissionCallback");
+            return;
         }
+        listPairedDevices(call);
     }
 
     @PermissionCallback
-    private void bluetoothConnectPermissionCallback(PluginCall call) {
-        if (getPermissionState("bluetooth") == PermissionState.GRANTED) {
-            connect(call);
-        } else {
-            call.reject("Permission is required to print");
-        }
-    }
-
-    @PluginMethod()
-    public void printerStatus(PluginCall call){
-        String address = call.getString("MACAddress");
-        JSObject ret = new JSObject();
-        if(this.macAddress == macAddress && this.isConnected()){
-            try{
-                PrinterStatus status = printer.getCurrentStatus();
-                ret.put("isReadyToPrint", status.isReadyToPrint);
-                ret.put("isPaused", status.isPaused);
-                ret.put("isReceiveBufferFull", status.isReceiveBufferFull);
-                ret.put("isRibbonOut", status.isRibbonOut);
-                ret.put("isPaperOut", status.isPaperOut);
-                ret.put("isHeadTooHot", status.isHeadTooHot);
-                ret.put("isHeadOpen", status.isHeadOpen);
-                ret.put("isHeadCold", status.isHeadCold);
-                ret.put("isPartialFormatInProgress", status.isPartialFormatInProgress);
-            }catch(Exception ex){
-                call.reject(ex.getMessage());
+    private void discoverPermissionCallback(PluginCall call) {
+        execute(() -> {
+            if (isActive(call) && requireBluetoothPermission(call, CONNECT)) {
+                listPairedDevices(call);
             }
-            ret.put("connected", true);
-        }else{
-            ret.put("connected", false);
-        }
-        call.resolve(ret);
+        });
     }
 
-    @PluginMethod()
-    public void disconnect(PluginCall call) {
-        disconnect();
-
-        call.resolve();
-    }
-
-    @PluginMethod()
-    public void discover(PluginCall call){
-        if (getPermissionState("bluetooth") != PermissionState.GRANTED) {
-            requestAllPermissions(call, "bluetoothDiscoverPermissionCallback");
-        } else {
-            JSArray printers = this.NonZebraDiscovery();
-            JSObject ret = new JSObject();
-            ret.put("printers", printers);
-            call.resolve(ret);
-        }
-    }
-
-    @PermissionCallback
-    private void bluetoothDiscoverPermissionCallback(PluginCall call) {
-        if (getPermissionState("bluetooth") == PermissionState.GRANTED) {
-            discover(call);
-        } else {
-            call.reject("Permission is required to print");
-        }
-    }
-
-    protected void finalize() throws Throwable {
-        super.finalize();
-        if( isConnected()) disconnect();
-    }
-
-    private boolean printCPCL(String cpcl)
-    {
+    @SuppressLint("MissingPermission")
+    private void listPairedDevices(PluginCall call) {
         try {
-            if (!isConnected()) {
-                Log.v("EMO", "Printer Not Connected");
-
-                return false;
+            BluetoothAdapter adapter = requireBluetoothAdapter();
+            JSArray printers = new JSArray();
+            for (BluetoothDevice device : adapter.getBondedDevices()) {
+                JSObject info = new JSObject();
+                String address = device.getAddress();
+                String name = device.getName();
+                info.put("name", name != null ? name : "");
+                info.put("address", address);
+                // Paired Android devices do not supply a reliable vendor or model.
+                info.put("manufacturer", "");
+                info.put("modelNumber", "");
+                info.put("connected", session.isConnectedTo(address));
+                printers.put(info);
             }
+            JSObject result = new JSObject();
+            result.put("printers", printers);
+            call.resolve(result);
+        } catch (SecurityException error) {
+            call.reject("Bluetooth-Berechtigung fehlt.", "BLUETOOTH_PERMISSION_DENIED");
+        } catch (IllegalStateException error) {
+            call.reject(error.getMessage(), "BLUETOOTH_UNAVAILABLE");
+        }
+    }
 
-            byte[] configLabel = cpcl.getBytes();
-            printerConnection.write(configLabel);
+    @PluginMethod
+    public void connect(PluginCall call) {
+        if (!isActive(call)) {
+            return;
+        }
+        String address = getValidatedAddress(call);
+        if (address == null) {
+            return;
+        }
+        // The bundled Zebra SDK calls cancelDiscovery when opening a connection.
+        if (!hasBluetoothPermission(CONNECT) || !hasBluetoothPermission(SCAN)) {
+            requestPermissionForAliases(new String[] { CONNECT, SCAN }, call, "connectPermissionCallback");
+            return;
+        }
+        connectToPrinter(call, address);
+    }
 
-            if (printerConnection instanceof BluetoothConnection) {
-                String friendlyName = ((BluetoothConnection) printerConnection).getFriendlyName();
-                System.out.println(friendlyName);
+    @PermissionCallback
+    private void connectPermissionCallback(PluginCall call) {
+        execute(() -> {
+            if (!isActive(call) || !requireBluetoothPermission(call, CONNECT) || !requireBluetoothPermission(call, SCAN)) {
+                return;
             }
-        } catch (ConnectionException e) {
-            Log.v("EMO", "Error Printing", e);
+            String address = getValidatedAddress(call);
+            if (address != null) {
+                connectToPrinter(call, address);
+            }
+        });
+    }
 
+    private String getValidatedAddress(PluginCall call) {
+        String address = call.getString("MACAddress");
+        if (address != null) {
+            address = address.trim().toUpperCase(Locale.ROOT);
+        }
+        if (address == null || !BluetoothAdapter.checkBluetoothAddress(address)) {
+            call.reject("Eine gültige Bluetooth-MAC-Adresse ist erforderlich.", "INVALID_MAC_ADDRESS");
+            return null;
+        }
+        return address;
+    }
+
+    private void connectToPrinter(PluginCall call, String address) {
+        try {
+            requireBluetoothAdapter();
+            if (!session.isConnectedTo(address)) {
+                session.connect(address, new ZebraTransport(address));
+            }
+            resolveFlag(call, "success", true);
+        } catch (SecurityException error) {
+            call.reject("Bluetooth-Berechtigung fehlt.", "BLUETOOTH_PERMISSION_DENIED");
+        } catch (Exception error) {
+            // Preserve the existing result contract for an unsuccessful connection.
+            Log.w(TAG, "Druckerverbindung fehlgeschlagen.");
+            resolveFlag(call, "success", false);
+        }
+    }
+
+    @PluginMethod
+    public void isConnected(PluginCall call) {
+        if (isActive(call)) {
+            resolveFlag(call, "connected", session.isConnected());
+        }
+    }
+
+    @PluginMethod
+    public void printerStatus(PluginCall call) {
+        if (!isActive(call)) {
+            return;
+        }
+        PrinterStatus status;
+        try {
+            status = session.readStatus();
+        } catch (Exception error) {
+            call.reject("Der Druckerstatus konnte nicht abgefragt werden.", "PRINTER_STATUS_FAILED");
+            return;
+        }
+        if (status == null) {
+            resolveFlag(call, "connected", false);
+            return;
+        }
+        JSObject result = new JSObject();
+        result.put("connected", true);
+        result.put("isReadyToPrint", status.isReadyToPrint);
+        result.put("isPaused", status.isPaused);
+        result.put("isReceiveBufferFull", status.isReceiveBufferFull);
+        result.put("isRibbonOut", status.isRibbonOut);
+        result.put("isPaperOut", status.isPaperOut);
+        result.put("isHeadTooHot", status.isHeadTooHot);
+        result.put("isHeadOpen", status.isHeadOpen);
+        result.put("isHeadCold", status.isHeadCold);
+        result.put("isPartialFormatInProgress", status.isPartialFormatInProgress);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void print(PluginCall call) {
+        if (!isActive(call)) {
+            return;
+        }
+        try {
+            session.print(call.getString("cpcl"));
+            call.resolve();
+        } catch (IllegalArgumentException error) {
+            call.reject(error.getMessage(), "INVALID_CPCL");
+        } catch (IllegalStateException error) {
+            call.reject(error.getMessage(), "PRINTER_NOT_CONNECTED");
+        } catch (Exception error) {
+            call.reject("Die Druckdaten konnten nicht gesendet werden.", "PRINT_FAILED");
+        }
+    }
+
+    @PluginMethod
+    public void disconnect(PluginCall call) {
+        if (!isActive(call)) {
+            return;
+        }
+        try {
+            session.disconnect();
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Die Druckerverbindung konnte nicht geschlossen werden.", "DISCONNECT_FAILED");
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        destroyed = true;
+        execute(() -> {
+            try {
+                session.disconnect();
+            } catch (Exception ignored) {
+                Log.w(TAG, "Druckerverbindung konnte beim Beenden nicht geschlossen werden.");
+            }
+        });
+    }
+
+    private static void resolveFlag(PluginCall call, String key, boolean value) {
+        JSObject result = new JSObject();
+        result.put(key, value);
+        call.resolve(result);
+    }
+
+    private boolean isActive(PluginCall call) {
+        if (destroyed) {
+            call.reject("Das Drucker-Plugin wurde beendet.", "PLUGIN_DESTROYED");
             return false;
         }
-
         return true;
     }
 
-    private boolean isConnected(){
-        return printerConnection != null && printerConnection.isConnected();
+    private boolean hasBluetoothPermission(String alias) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || getPermissionState(alias) == PermissionState.GRANTED;
     }
 
-    private synchronized com.zebra.sdk.printer.ZebraPrinter connect(String macAddress) {
-        if( isConnected()) disconnect();
-
-        printerConnection = null;
-        this.macAddress = macAddress;
-        printerConnection = new BluetoothConnection(macAddress);
-        try {
-            printerConnection.open();
+    private boolean requireBluetoothPermission(PluginCall call, String alias) {
+        if (!hasBluetoothPermission(alias)) {
+            call.reject("Bluetooth-Berechtigung fehlt.", "BLUETOOTH_PERMISSION_DENIED");
+            return false;
         }
-
-        catch (ConnectionException e) {
-            Log.v("EMO", "Printer - Failed to open connection", e);
-            disconnect();
-        }
-        printer = null;
-        if (printerConnection.isConnected()) {
-            try {
-                printer = ZebraPrinterFactory.getInstance(printerConnection);
-            } catch (ConnectionException e) {
-                Log.v("EMO", "Printer - Error...", e);
-                printer = null;
-                disconnect();
-            } catch (ZebraPrinterLanguageUnknownException e) {
-                Log.v("EMO", "Printer - Unknown Printer Language", e);
-                printer = null;
-                disconnect();
-            }
-        }
-        return printer;
+        return true;
     }
 
-    private synchronized void disconnect() {
-        try {
-            if (printerConnection != null) {
-                printerConnection.close();
-            }
-        } catch (ConnectionException e) {
-            e.printStackTrace();
+    @SuppressLint("MissingPermission")
+    private BluetoothAdapter requireBluetoothAdapter() {
+        BluetoothManager manager = getContext().getSystemService(BluetoothManager.class);
+        BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+        if (adapter == null) {
+            throw new IllegalStateException("Dieses Gerät unterstützt kein Bluetooth.");
         }
+        if (!adapter.isEnabled()) {
+            throw new IllegalStateException("Bluetooth ist ausgeschaltet.");
+        }
+        return adapter;
     }
 
-    private JSArray NonZebraDiscovery(){
-        JSArray printers = new JSArray();
+    private static final class ZebraTransport implements PrinterSession.Transport<PrinterStatus, Exception> {
 
-        try {
-            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-            Set<BluetoothDevice> devices = adapter.getBondedDevices();
+        private final BluetoothConnection connection;
+        private ZebraPrinter printer;
 
-            JSONArray array = new JSONArray();
-
-            for (Iterator<BluetoothDevice> it = devices.iterator(); it.hasNext(); ) {
-                BluetoothDevice device = it.next();
-                String name = device.getName();
-                String mac = device.getAddress();
-
-                JSObject p = new JSObject();
-                p.put("name",name);
-                p.put("address", mac);
-                printers.put(p);
-
-            }
-        }catch (Exception e){
-            System.err.println(e.getMessage());
+        private ZebraTransport(String address) {
+            connection = new BluetoothConnection(address);
         }
-        return  printers;
+
+        @Override
+        public void open() throws Exception {
+            connection.open();
+            printer = ZebraPrinterFactory.getInstance(connection);
+            if (printer == null) {
+                throw new IllegalStateException("Der Drucker konnte nicht initialisiert werden.");
+            }
+        }
+
+        @Override
+        public boolean isConnected() {
+            return printer != null && connection.isConnected();
+        }
+
+        @Override
+        public PrinterStatus readStatus() throws ConnectionException {
+            PrinterStatus status = printer.getCurrentStatus();
+            if (status == null) {
+                throw new IllegalStateException("Der Drucker hat keinen Status gemeldet.");
+            }
+            return status;
+        }
+
+        @Override
+        public void write(byte[] bytes) throws ConnectionException {
+            connection.write(bytes);
+        }
+
+        @Override
+        public void close() throws ConnectionException {
+            printer = null;
+            connection.close();
+        }
     }
 }

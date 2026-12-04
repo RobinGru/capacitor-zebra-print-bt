@@ -1,17 +1,18 @@
+/** Ein bereits in den Android-Einstellungen gekoppeltes Bluetooth-Gerät. */
 export interface ZebraPrinter {
   name: string;
   address: string;
-  manufacturer: string;
-  modelNumber: string;
-  connected: boolean;
+  manufacturer?: string;
+  modelNumber?: string;
+  connected?: boolean;
 }
 
 export interface ZebraDiscoveryResult {
-  printers: Array<ZebraPrinter>;
+  printers: ZebraPrinter[];
 }
 
-export interface ZebraPrinterStatus{
-  connected:boolean;
+export interface ZebraPrinterStatus {
+  connected: boolean;
   isReadyToPrint?: boolean;
   isPaused?: boolean;
   isReceiveBufferFull?: boolean;
@@ -25,8 +26,8 @@ export interface ZebraPrinterStatus{
 
 export interface CapacitorZebraPrinterBTPlugin {
   echo(options: { value: string }): Promise<{ value: string }>;
-
-  discover(options: any): Promise<ZebraDiscoveryResult>;
+  /** Listet gekoppelte Android-Geräte; startet keinen Bluetooth-Scan. */
+  discover(options?: Record<string, unknown>): Promise<ZebraDiscoveryResult>;
   printerStatus(): Promise<ZebraPrinterStatus>;
   print(options: { cpcl: string }): Promise<void>;
   isConnected(): Promise<{ connected: boolean }>;

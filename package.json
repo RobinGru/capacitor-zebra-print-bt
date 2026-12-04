@@ -1,7 +1,7 @@
 {
   "name": "capacitor-zebra-print-bt",
-  "version": "0.0.2",
-  "description": "Capacitor plugin for Zebra bluetooth printers",
+  "version": "1.0.0",
+  "description": "Capacitor-Plugin für Zebra-Bluetooth-Drucker",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
   "types": "dist/esm/index.d.ts",
@@ -10,18 +10,20 @@
     "android/libs/",
     "android/src/main/",
     "android/build.gradle",
+    "android/proguard-rules.pro",
     "dist/",
     "ios/Plugin/",
+    "Package.swift",
     "CapacitorZebraPrintBt.podspec"
   ],
-  "author": "",
+  "author": "RobinGru",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/phparch/capacitor-zebra-print-bt.git.git"
+    "url": "git+https://github.com/RobinGru/capacitor-zebra-print-bt.git"
   },
   "bugs": {
-    "url": "https://github.com/phparch/capacitor-zebra-print-bt.git/issues"
+    "url": "https://github.com/RobinGru/capacitor-zebra-print-bt/issues"
   },
   "keywords": [
     "capacitor",
@@ -29,44 +31,24 @@
     "native"
   ],
   "scripts": {
-    "verify": "npm run verify:ios && npm run verify:android && npm run verify:web",
-    "verify:ios": "cd ios && pod install && xcodebuild -workspace Plugin.xcworkspace -scheme Plugin -destination generic/platform=iOS && cd ..",
-    "verify:android": "cd android && ./gradlew clean build test && cd ..",
-    "verify:web": "npm run build",
-    "lint": "npm run eslint && npm run prettier -- --check && npm run swiftlint -- lint",
-    "fmt": "npm run eslint -- --fix && npm run prettier -- --write && npm run swiftlint -- --fix --format",
-    "eslint": "eslint . --ext ts",
-    "prettier": "prettier \"**/*.{css,html,ts,js,java}\"",
-    "swiftlint": "node-swiftlint",
-    "docgen": "docgen --api CapacitorZebraPrinterBTPlugin --output-readme README.md --output-json dist/docs.json",
-    "build": "npm run clean && npm run docgen && tsc && rollup -c rollup.config.js",
-    "clean": "rimraf ./dist",
-    "watch": "tsc --watch",
-    "prepublishOnly": "npm run build"
+    "build": "npm run clean && tsc && rollup -c",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "verify": "npm test && npm run verify:android",
+    "verify:android": "cd android && ./gradlew build test",
+    "verify:ios": "cd ios && pod install && xcodebuild -workspace Plugin.xcworkspace -scheme Plugin -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build",
+    "verify:web": "npm test",
+    "prepare": "npm run build"
   },
   "devDependencies": {
-    "@capacitor/android": "^8.0.0",
-    "@capacitor/core": "^8.0.0",
-    "@capacitor/docgen": "^0.0.18",
-    "@capacitor/ios": "^8.0.0",
-    "@ionic/eslint-config": "^0.3.0",
-    "@ionic/prettier-config": "^1.0.1",
-    "@ionic/swiftlint-config": "^1.1.2",
-    "eslint": "^7.11.0",
-    "prettier": "~2.3.0",
-    "prettier-plugin-java": "~1.0.2",
-    "rimraf": "^3.0.2",
-    "rollup": "^2.32.0",
-    "swiftlint": "^1.0.1",
-    "typescript": "~4.1.5"
+    "@capacitor/android": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/ios": "9.0.0",
+    "rollup": "4.70.0",
+    "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "@capacitor/core": "^8.0.0"
-  },
-  "prettier": "@ionic/prettier-config",
-  "swiftlint": "@ionic/swiftlint-config",
-  "eslintConfig": {
-    "extends": "@ionic/eslint-config/recommended"
+    "@capacitor/core": "^9.0.0"
   },
   "capacitor": {
     "ios": {
@@ -75,5 +57,9 @@
     "android": {
       "src": "android"
     }
+  },
+  "homepage": "https://github.com/RobinGru/capacitor-zebra-print-bt",
+  "engines": {
+    "node": ">=24"
   }
 }

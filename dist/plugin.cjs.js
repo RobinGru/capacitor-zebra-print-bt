@@ -1,7 +1,5 @@
 'use strict';
 
-Object.defineProperty(exports, '__esModule', { value: true });
-
 var core = require('@capacitor/core');
 
 const CapacitorZebraPrinterBT = core.registerPlugin('CapacitorZebraPrinterBT', {
@@ -9,96 +7,26 @@ const CapacitorZebraPrinterBT = core.registerPlugin('CapacitorZebraPrinterBT', {
 });
 
 class CapacitorZebraPrinterBTWeb extends core.WebPlugin {
-    constructor() {
-        super({
-            name: 'ZebraCapacitorPlugin',
-            platforms: ['web'],
-        });
-        this.printers = [
-            {
-                name: 'Test Printer 1',
-                address: 'A1B2C3D4E5F607',
-                manufacturer: 'TEST',
-                modelNumber: 'TEST-1234',
-                connected: false
-            },
-            {
-                name: 'Test Printer 2',
-                address: 'A1B2C3D4E5F608',
-                manufacturer: 'TEST',
-                modelNumber: 'TEST-1234',
-                connected: false
-            }
-        ];
-        this.connectedPrinter = null;
-    }
-    async echo(options) {
-        console.log('ECHO', options);
-        return options;
+    async echo({ value }) {
+        return { value };
     }
     async discover() {
-        console.log("ZebraPluginWeb::discover");
-        return {
-            printers: this.printers
-        };
+        throw this.unavailable('Bluetooth-Druck ist nur auf Android verfügbar.');
     }
     async printerStatus() {
-        console.log("ZebraPluginWeb::printerStatus");
-        return new Promise(resolve => setTimeout(() => {
-            let status = {
-                connected: false,
-                isReadyToPrint: false,
-                isPaused: false,
-                isReceiveBufferFull: false,
-                isRibbonOut: false,
-                isPaperOut: false,
-                isHeadTooHot: false,
-                isHeadOpen: false,
-                isHeadCold: false,
-                isPartialFormatInProgress: false
-            };
-            if (this.connectedPrinter != null) {
-                status.connected = true;
-                status.isReadyToPrint = true;
-            }
-            resolve(status);
-            return status;
-        }, 500));
+        return { connected: false };
     }
-    async print(options) {
-        console.log("ZebraPluginWeb::print", options.cpcl);
-        return new Promise(resolve => setTimeout(() => {
-            resolve(true);
-        }, 1000));
+    async print() {
+        throw this.unavailable('Bluetooth-Druck ist nur auf Android verfügbar.');
     }
     async isConnected() {
-        return new Promise((resolve, _reject) => {
-            console.log("ZebraPluginWeb::isConnected");
-            resolve({ connected: this.connectedPrinter != null });
-        });
+        return { connected: false };
     }
-    async connect(options) {
-        console.log("ZebraPluginWeb::connect", options.MACAddress);
-        return new Promise(resolve => setTimeout(() => {
-            const printer = this.printers.find(p => p.address == options.MACAddress);
-            if (printer != null) {
-                printer.connected = true;
-                // if we were previously connected to a printer, mark it as not connected
-                if (this.connectedPrinter) {
-                    this.connectedPrinter.connected = false;
-                }
-                // set our connectPrinter to this one
-                this.connectedPrinter = printer;
-                resolve({ success: true });
-            }
-            resolve({ success: false });
-        }, 1000));
+    async connect() {
+        throw this.unavailable('Bluetooth-Druck ist nur auf Android verfügbar.');
     }
     async disconnect() {
-        return new Promise((resolve, _reject) => {
-            console.log("ZebraPluginWeb::disconnect");
-            resolve();
-        });
+        // Im Browser gibt es keine native Verbindung.
     }
 }
 

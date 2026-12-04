@@ -1,207 +1,76 @@
-# capacitor-zebra-print-bt
+# Zebra-Drucker für Capacitor
 
-Capacitor plugin for Zebra bluetooth printers.  This currently only works on Android.  Will accept pull requests for iOS.
-Learned and borrowed from https://github.com/cleversolutions/zebraCapacitor but updated to work with Capacitor 5.
+Capacitor-Plugin für den Bluetooth-Druck mit Zebra-Geräten unter Android. Es listet bereits gekoppelte Bluetooth-Geräte, verbindet sich per MAC-Adresse und sendet CPCL-Druckdaten. Es gibt keinen BLE-Scan und keinen nativen Druck unter iOS oder im Browser.
 
-## Install
+## Voraussetzungen
+
+- Capacitor **9**, Node.js **24** oder neuer.
+- Für den Android-Build: JDK **21**, Android SDK **37**, Gradle **9.8.2** (per Wrapper) und Android Gradle Plugin **9.4.1**.
+- Android **8.0** (API 26) oder neuer. Den Drucker zuerst in den Android-Einstellungen koppeln.
+- Android 12 oder neuer fragt beim Auflisten oder Verbinden nach Zugriff auf Geräte in der Nähe. Das Plugin verlangt keinen Standortzugriff. Die mitgelieferte Zebra-Bibliothek benötigt beim Verbindungsaufbau auch die Bluetooth-Scan-Berechtigung, weil sie eine eventuell laufende Suche abbricht.
+
+## Aus diesem Fork installieren
+
+Installiere ein Paket aus diesem Repository, nicht blind das gleichnamige Paket aus der öffentlichen npm-Registry. Erzeuge das Paket aus der gewünschten Revision:
 
 ```bash
-npm install capacitor-zebra-print-bt
-npx cap sync
+git clone https://github.com/RobinGru/capacitor-zebra-print-bt.git
+cd capacitor-zebra-print-bt
+npm ci
+npm pack
 ```
 
-## API
+Installiere die erzeugte Datei in deiner Capacitor-9-App und synchronisiere Android:
 
-<docgen-index>
-
-* [`echo(...)`](#echo)
-* [`discover(...)`](#discover)
-* [`printerStatus()`](#printerstatus)
-* [`print(...)`](#print)
-* [`isConnected()`](#isconnected)
-* [`connect(...)`](#connect)
-* [`disconnect()`](#disconnect)
-* [Interfaces](#interfaces)
-
-</docgen-index>
-
-<docgen-api>
-<!--Update the source file JSDoc comments and rerun docgen to update the docs below-->
-
-### echo(...)
-
-```typescript
-echo(options: { value: string; }) => Promise<{ value: string; }>
+```bash
+npm install /pfad/zur/capacitor-zebra-print-bt-1.0.0.tgz
+npx cap sync android
 ```
 
-| Param         | Type                            |
-| ------------- | ------------------------------- |
-| **`options`** | <code>{ value: string; }</code> |
+## Verwendung
 
-**Returns:** <code>Promise&lt;{ value: string; }&gt;</code>
+```ts
+import { CapacitorZebraPrinterBT as zebra } from 'capacitor-zebra-print-bt';
 
---------------------
+const { printers } = await zebra.discover();
+const device = printers.find(({ address }) => address === '00:11:22:33:44:55');
+if (!device) throw new Error('Drucker nicht gekoppelt.');
 
+const { success } = await zebra.connect({ MACAddress: device.address });
+if (!success) throw new Error('Verbindung fehlgeschlagen.');
 
-### discover(...)
-
-```typescript
-discover(options: any) => Promise<ZebraDiscoveryResult>
+try {
+  const status = await zebra.printerStatus();
+  if (status.isReadyToPrint) {
+    await zebra.print({ cpcl: '! 0 200 200 210 1\r\nTEXT 4 0 20 30 Test\r\nFORM\r\nPRINT\r\n' });
+  }
+} finally {
+  await zebra.disconnect();
+}
 ```
 
-| Param         | Type             |
-| ------------- | ---------------- |
-| **`options`** | <code>any</code> |
+| Methode | Verhalten |
+| --- | --- |
+| `discover()` | Gibt bereits gekoppelte Geräte zurück, nicht nur Zebra-Drucker. |
+| `connect({ MACAddress })` | Gibt `{ success: boolean }` zurück. Eine ungültige Adresse oder verweigerte Berechtigung führt zu einem Fehler. |
+| `isConnected()` | Meldet, ob aktuell eine Druckerverbindung besteht. |
+| `printerStatus()` | Liefert Statusfelder bei bestehender Verbindung, sonst `{ connected: false }`. Scheitert die Abfrage, meldet sie einen Fehler. |
+| `print({ cpcl })` | Überträgt nicht leere CPCL-Daten als UTF-8. Die Übertragung ist keine Bestätigung, dass der Drucker das Etikett ausgegeben hat. |
+| `disconnect()` | Schließt die aktuelle Verbindung. |
+| `echo({ value })` | Gibt den Wert für einen einfachen Integrationstest zurück. |
 
-**Returns:** <code>Promise&lt;<a href="#zebradiscoveryresult">ZebraDiscoveryResult</a>&gt;</code>
+Unter iOS und im Browser melden `discover`, `connect` und `print`, dass Bluetooth-Druck nicht verfügbar ist. Die Statusmethoden melden keine Verbindung.
 
---------------------
+## Entwicklung
 
-
-### printerStatus()
-
-```typescript
-printerStatus() => Promise<ZebraPrinterStatus>
+```bash
+npm ci
+npm test
+npm run verify:android
 ```
 
-**Returns:** <code>Promise&lt;<a href="#zebraprinterstatus">ZebraPrinterStatus</a>&gt;</code>
+Die [Android-Beispiel-App](example/README.md) testet den Ablauf mit einem gekoppelten Drucker. Ein echter Drucktest braucht ein Android-Gerät und einen Zebra-Drucker. Die iOS-Registrierung kann auf einem Mac mit Xcode und CocoaPods über `npm run verify:ios` gebaut werden.
 
---------------------
+Die vorhandene Herstellerbibliothek Link-OS 2.14.5198 bleibt unverändert. Ein SDK-Wechsel sollte mit den eingesetzten Druckermodellen getestet und vor einer Weitergabe auf die Lizenzbedingungen geprüft werden.
 
-
-### print(...)
-
-```typescript
-print(options: { cpcl: string; }) => Promise<void>
-```
-
-| Param         | Type                           |
-| ------------- | ------------------------------ |
-| **`options`** | <code>{ cpcl: string; }</code> |
-
---------------------
-
-
-### isConnected()
-
-```typescript
-isConnected() => Promise<{ connected: boolean; }>
-```
-
-**Returns:** <code>Promise&lt;{ connected: boolean; }&gt;</code>
-
---------------------
-
-
-### connect(...)
-
-```typescript
-connect(options: { MACAddress: string; }) => Promise<{ success: boolean; }>
-```
-
-| Param         | Type                                 |
-| ------------- | ------------------------------------ |
-| **`options`** | <code>{ MACAddress: string; }</code> |
-
-**Returns:** <code>Promise&lt;{ success: boolean; }&gt;</code>
-
---------------------
-
-
-### disconnect()
-
-```typescript
-disconnect() => Promise<void>
-```
-
---------------------
-
-
-### Interfaces
-
-
-#### ZebraDiscoveryResult
-
-| Prop           | Type                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------- |
-| **`printers`** | <code><a href="#array">Array</a>&lt;<a href="#zebraprinter">ZebraPrinter</a>&gt;</code> |
-
-
-#### Array
-
-| Prop         | Type                | Description                                                                                            |
-| ------------ | ------------------- | ------------------------------------------------------------------------------------------------------ |
-| **`length`** | <code>number</code> | Gets or sets the length of the array. This is a number one higher than the highest index in the array. |
-
-| Method             | Signature                                                                                                                     | Description                                                                                                                                                                                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **toString**       | () =&gt; string                                                                                                               | Returns a string representation of an array.                                                                                                                                                                                                |
-| **toLocaleString** | () =&gt; string                                                                                                               | Returns a string representation of an array. The elements are converted to string using their toLocalString methods.                                                                                                                        |
-| **pop**            | () =&gt; T \| undefined                                                                                                       | Removes the last element from an array and returns it. If the array is empty, undefined is returned and the array is not modified.                                                                                                          |
-| **push**           | (...items: T[]) =&gt; number                                                                                                  | Appends new elements to the end of an array, and returns the new length of the array.                                                                                                                                                       |
-| **concat**         | (...items: <a href="#concatarray">ConcatArray</a>&lt;T&gt;[]) =&gt; T[]                                                       | Combines two or more arrays. This method returns a new array without modifying any existing arrays.                                                                                                                                         |
-| **concat**         | (...items: (T \| <a href="#concatarray">ConcatArray</a>&lt;T&gt;)[]) =&gt; T[]                                                | Combines two or more arrays. This method returns a new array without modifying any existing arrays.                                                                                                                                         |
-| **join**           | (separator?: string \| undefined) =&gt; string                                                                                | Adds all the elements of an array into a string, separated by the specified separator string.                                                                                                                                               |
-| **reverse**        | () =&gt; T[]                                                                                                                  | Reverses the elements in an array in place. This method mutates the array and returns a reference to the same array.                                                                                                                        |
-| **shift**          | () =&gt; T \| undefined                                                                                                       | Removes the first element from an array and returns it. If the array is empty, undefined is returned and the array is not modified.                                                                                                         |
-| **slice**          | (start?: number \| undefined, end?: number \| undefined) =&gt; T[]                                                            | Returns a copy of a section of an array. For both start and end, a negative index can be used to indicate an offset from the end of the array. For example, -2 refers to the second to last element of the array.                           |
-| **sort**           | (compareFn?: ((a: T, b: T) =&gt; number) \| undefined) =&gt; this                                                             | Sorts an array in place. This method mutates the array and returns a reference to the same array.                                                                                                                                           |
-| **splice**         | (start: number, deleteCount?: number \| undefined) =&gt; T[]                                                                  | Removes elements from an array and, if necessary, inserts new elements in their place, returning the deleted elements.                                                                                                                      |
-| **splice**         | (start: number, deleteCount: number, ...items: T[]) =&gt; T[]                                                                 | Removes elements from an array and, if necessary, inserts new elements in their place, returning the deleted elements.                                                                                                                      |
-| **unshift**        | (...items: T[]) =&gt; number                                                                                                  | Inserts new elements at the start of an array, and returns the new length of the array.                                                                                                                                                     |
-| **indexOf**        | (searchElement: T, fromIndex?: number \| undefined) =&gt; number                                                              | Returns the index of the first occurrence of a value in an array, or -1 if it is not present.                                                                                                                                               |
-| **lastIndexOf**    | (searchElement: T, fromIndex?: number \| undefined) =&gt; number                                                              | Returns the index of the last occurrence of a specified value in an array, or -1 if it is not present.                                                                                                                                      |
-| **every**          | &lt;S extends T&gt;(predicate: (value: T, index: number, array: T[]) =&gt; value is S, thisArg?: any) =&gt; this is S[]       | Determines whether all the members of an array satisfy the specified test.                                                                                                                                                                  |
-| **every**          | (predicate: (value: T, index: number, array: T[]) =&gt; unknown, thisArg?: any) =&gt; boolean                                 | Determines whether all the members of an array satisfy the specified test.                                                                                                                                                                  |
-| **some**           | (predicate: (value: T, index: number, array: T[]) =&gt; unknown, thisArg?: any) =&gt; boolean                                 | Determines whether the specified callback function returns true for any element of an array.                                                                                                                                                |
-| **forEach**        | (callbackfn: (value: T, index: number, array: T[]) =&gt; void, thisArg?: any) =&gt; void                                      | Performs the specified action for each element in an array.                                                                                                                                                                                 |
-| **map**            | &lt;U&gt;(callbackfn: (value: T, index: number, array: T[]) =&gt; U, thisArg?: any) =&gt; U[]                                 | Calls a defined callback function on each element of an array, and returns an array that contains the results.                                                                                                                              |
-| **filter**         | &lt;S extends T&gt;(predicate: (value: T, index: number, array: T[]) =&gt; value is S, thisArg?: any) =&gt; S[]               | Returns the elements of an array that meet the condition specified in a callback function.                                                                                                                                                  |
-| **filter**         | (predicate: (value: T, index: number, array: T[]) =&gt; unknown, thisArg?: any) =&gt; T[]                                     | Returns the elements of an array that meet the condition specified in a callback function.                                                                                                                                                  |
-| **reduce**         | (callbackfn: (previousValue: T, currentValue: T, currentIndex: number, array: T[]) =&gt; T) =&gt; T                           | Calls the specified callback function for all the elements in an array. The return value of the callback function is the accumulated result, and is provided as an argument in the next call to the callback function.                      |
-| **reduce**         | (callbackfn: (previousValue: T, currentValue: T, currentIndex: number, array: T[]) =&gt; T, initialValue: T) =&gt; T          |                                                                                                                                                                                                                                             |
-| **reduce**         | &lt;U&gt;(callbackfn: (previousValue: U, currentValue: T, currentIndex: number, array: T[]) =&gt; U, initialValue: U) =&gt; U | Calls the specified callback function for all the elements in an array. The return value of the callback function is the accumulated result, and is provided as an argument in the next call to the callback function.                      |
-| **reduceRight**    | (callbackfn: (previousValue: T, currentValue: T, currentIndex: number, array: T[]) =&gt; T) =&gt; T                           | Calls the specified callback function for all the elements in an array, in descending order. The return value of the callback function is the accumulated result, and is provided as an argument in the next call to the callback function. |
-| **reduceRight**    | (callbackfn: (previousValue: T, currentValue: T, currentIndex: number, array: T[]) =&gt; T, initialValue: T) =&gt; T          |                                                                                                                                                                                                                                             |
-| **reduceRight**    | &lt;U&gt;(callbackfn: (previousValue: U, currentValue: T, currentIndex: number, array: T[]) =&gt; U, initialValue: U) =&gt; U | Calls the specified callback function for all the elements in an array, in descending order. The return value of the callback function is the accumulated result, and is provided as an argument in the next call to the callback function. |
-
-
-#### ConcatArray
-
-| Prop         | Type                |
-| ------------ | ------------------- |
-| **`length`** | <code>number</code> |
-
-| Method    | Signature                                                          |
-| --------- | ------------------------------------------------------------------ |
-| **join**  | (separator?: string \| undefined) =&gt; string                     |
-| **slice** | (start?: number \| undefined, end?: number \| undefined) =&gt; T[] |
-
-
-#### ZebraPrinter
-
-| Prop               | Type                 |
-| ------------------ | -------------------- |
-| **`name`**         | <code>string</code>  |
-| **`address`**      | <code>string</code>  |
-| **`manufacturer`** | <code>string</code>  |
-| **`modelNumber`**  | <code>string</code>  |
-| **`connected`**    | <code>boolean</code> |
-
-
-#### ZebraPrinterStatus
-
-| Prop                            | Type                 |
-| ------------------------------- | -------------------- |
-| **`connected`**                 | <code>boolean</code> |
-| **`isReadyToPrint`**            | <code>boolean</code> |
-| **`isPaused`**                  | <code>boolean</code> |
-| **`isReceiveBufferFull`**       | <code>boolean</code> |
-| **`isRibbonOut`**               | <code>boolean</code> |
-| **`isPaperOut`**                | <code>boolean</code> |
-| **`isHeadTooHot`**              | <code>boolean</code> |
-| **`isHeadOpen`**                | <code>boolean</code> |
-| **`isHeadCold`**                | <code>boolean</code> |
-| **`isPartialFormatInProgress`** | <code>boolean</code> |
-
-</docgen-api>
+Das Projekt ist ein Fork von [phparch/capacitor-zebra-print-bt](https://github.com/phparch/capacitor-zebra-print-bt), das auf [cleversolutions/zebraCapacitor](https://github.com/cleversolutions/zebraCapacitor) aufbaut.

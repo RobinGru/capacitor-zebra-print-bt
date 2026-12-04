@@ -1,12 +1,19 @@
-## Created with Capacitor Create App
+# Android-Beispiel: Zebra-Drucker
 
-This app was created using [`@capacitor/create-app`](https://github.com/ionic-team/create-capacitor-app),
-and comes with a very minimal shell for building an app.
-
-### Running this example
-
-To run the provided example, you can use `npm start` command.
+Vom Repository-Stamm aus:
 
 ```bash
-npm start
+npm ci
+cd example
+npm ci
+npm run build
+npx cap add android
+npm run android:sync
+npx cap open android
 ```
+
+`cap add android` ist nur beim ersten Aufsetzen nötig. Der erzeugte native App-Ordner wird nicht eingecheckt.
+
+Kopple den Drucker in den Android-Einstellungen. Installiere die App auf einem Android-Gerät, liste die gekoppelten Geräte, verbinde den Drucker und prüfe seinen Status. Sende danach einen kurzen CPCL-Testdruck und trenne die Verbindung. Im Browser lässt sich die Oberfläche ansehen, aber nicht drucken.
+
+Die Beispiel-App setzt für die Capacitor-CLI vorübergehend `tar` 8.1.2 ein, weil der Standardbereich der CLI noch eine Version mit bekannten Sicherheitslücken auflöst. Den Override entfernen, sobald eine getestete CLI-Version die korrigierte Abhängigkeit selbst verwendet.
