@@ -13,8 +13,6 @@ buildscript {
     }
 }
 
-apply plugin: 'com.android.library'
-
 // Das Hersteller-SDK wird separat bereitgestellt und nie mit diesem Paket ausgeliefert.
 def localSdk = providers.gradleProperty('zebraLinkOsSdk')
     .orElse(providers.environmentVariable('ZEBRA_LINK_OS_SDK'))
@@ -56,6 +54,8 @@ if (sdkSource.isFile() && sdkSource.name.toLowerCase(Locale.ROOT).endsWith('.zip
 } else if (!sdkSource.isDirectory()) {
     throw new GradleException("Das Zebra-SDK ist kein vorhandenes Android-ZIP oder lib-Verzeichnis: ${sdkSource}")
 }
+
+apply plugin: 'com.android.library'
 
 def sdkJars = jarNames.collect { new File(sdkLibDir, it) }
 def validateSdk = tasks.register('validateZebraLinkOsSdk') {
