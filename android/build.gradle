@@ -1,3 +1,5 @@
+import java.util.jar.JarFile
+
 buildscript {
     repositories {
         google()
@@ -13,12 +15,88 @@ buildscript {
 
 apply plugin: 'com.android.library'
 
+// Das Hersteller-SDK wird separat bereitgestellt und nie mit diesem Paket ausgeliefert.
+def localSdk = providers.gradleProperty('zebraLinkOsSdk')
+    .orElse(providers.environmentVariable('ZEBRA_LINK_OS_SDK'))
+    .getOrNull()
+if (localSdk == null || localSdk.trim().isEmpty()) {
+    throw new GradleException(
+        'Zebra Link-OS 2.17.5585 muss separat bereitgestellt werden. ' +
+        'Setze -PzebraLinkOsSdk auf den Pfad zum Android-ZIP oder zu dessen lib-Verzeichnis (siehe README).'
+    )
+}
+def sdkSource = rootProject.file(localSdk.trim())
+def sdkVersion = '2.17.5585'
+// Laufzeitbibliotheken aus Zebras Android-Beispiel, keine beliebigen JARs aus dem Archiv.
+def jarNames = [
+    'ZSDK_ANDROID_API.jar', 'commons-io-2.22.0.jar', 'commons-net-3.13.0.jar',
+    'commons-validator-1.10.1.jar', 'httpclient5-5.6.1.jar', 'httpcore5-5.4.2.jar',
+    'jackson-annotations-2.21.jar', 'jackson-core-2.21.3.jar',
+    'jackson-databind-2.21.3.jar', 'opencsv-5.12.0.jar', 'snmp6_1z.jar'
+]
+def mergedSdkResources = [
+    'META-INF/LICENSE.txt', 'META-INF/NOTICE.txt', 'META-INF/NOTICE',
+    'META-INF/LICENSE', 'META-INF/DEPENDENCIES'
+]
+def sdkLibDir = sdkSource
+def unpackSdk = null
+if (sdkSource.isFile() && sdkSource.name.toLowerCase(Locale.ROOT).endsWith('.zip')) {
+    def target = layout.buildDirectory.dir("zebra/linkos-${sdkVersion}/lib")
+    def archiveLib = "Link-OS_SDK/Android/v${sdkVersion}/lib"
+    unpackSdk = tasks.register('unpackZebraLinkOsSdk', Sync) {
+        from(zipTree(sdkSource)) {
+            include jarNames.collect { "${archiveLib}/${it}" }
+            eachFile { entry -> entry.path = entry.name }
+            includeEmptyDirs = false
+        }
+        into(target)
+        duplicatesStrategy = DuplicatesStrategy.FAIL
+    }
+    sdkLibDir = target.get().asFile
+} else if (!sdkSource.isDirectory()) {
+    throw new GradleException("Das Zebra-SDK ist kein vorhandenes Android-ZIP oder lib-Verzeichnis: ${sdkSource}")
+}
+
+def sdkJars = jarNames.collect { new File(sdkLibDir, it) }
+def validateSdk = tasks.register('validateZebraLinkOsSdk') {
+    if (unpackSdk != null) {
+        dependsOn(unpackSdk)
+    }
+    inputs.files(sdkJars)
+    doLast {
+        def missing = sdkJars.findAll { !it.isFile() || !it.canRead() }.collect { it.name }
+        if (!missing.isEmpty()) {
+            throw new GradleException("Im Zebra-SDK fehlen lesbare JARs: ${missing.join(', ')}")
+        }
+        String version
+        try {
+            new JarFile(sdkJars.first()).withCloseable { jar ->
+                version = jar.manifest?.mainAttributes?.getValue('Implementation-Version')?.trim()
+            }
+        } catch (IOException error) {
+            throw new GradleException('ZSDK_ANDROID_API.jar konnte nicht als Zebra-SDK gelesen werden.', error)
+        }
+        if (version != sdkVersion && !version?.startsWith("${sdkVersion} (")) {
+            throw new GradleException(
+                "Das lokale Zebra-SDK muss Version ${sdkVersion} haben; gefunden: ${version ?: 'keine Versionsangabe'}."
+            )
+        }
+    }
+}
+def localSdkJars = files(sdkJars).builtBy(validateSdk)
+
 android {
     namespace = 'com.iparq.plugins.capacitor.zebra.bt'
     compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
 
     defaultConfig {
         minSdk = rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
+    }
+
+    packagingOptions {
+        resources {
+            merges += mergedSdkResources
+        }
     }
 
     compileOptions {
@@ -34,6 +112,6 @@ repositories {
 
 dependencies {
     implementation project(':capacitor-android')
-    implementation files('libs/ZSDK_ANDROID_API.jar')
+    implementation localSdkJars
     testImplementation 'junit:junit:4.13.2'
 }

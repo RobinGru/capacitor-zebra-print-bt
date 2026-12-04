@@ -69,3 +69,7 @@ captures
 
 # Lokale npm-Artefakte
 *.tgz
+
+# Separat bezogenes Hersteller-SDK nicht einchecken
+/android/libs/*.jar
+**/zebra-linkos-mpsdk-android-*.zip

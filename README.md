@@ -29,6 +29,35 @@ npm install /pfad/zur/capacitor-zebra-print-bt-1.0.0.tgz
 npx cap sync android
 ```
 
+## Zebra Link-OS 2.17.5585 separat bereitstellen
+
+Das Repository und das npm-Paket enthalten **keine Zebra-Herstellerbibliotheken**. JavaScript und TypeScript lassen sich ohne das SDK bauen. Für jeden Android-Build braucht man das separat bezogene **Link-OS Android SDK 2.17.5585**.
+
+1. Lade das Android-ZIP [bei Zebra](https://www.zebra.com/gb/en/support-downloads/software/printer-software/link-os-multiplatform-sdk.html) herunter. Bewahre es außerhalb des Git-Repositories auf. Alternativ kannst du den enthaltenen Ordner `Link-OS_SDK/Android/v2.17.5585/lib` verwenden.
+2. Ergänze im App-Modul `android/app/build.gradle` innerhalb des vorhandenen `android`-Blocks die folgenden Verpackungseinstellungen. Dadurch werden gleichnamige Lizenz- und Metadatendateien aus den Hersteller-JARs zusammengeführt.
+
+   ```groovy
+   android {
+       packagingOptions {
+           resources {
+               merges += ['META-INF/LICENSE.txt', 'META-INF/NOTICE.txt',
+                          'META-INF/NOTICE', 'META-INF/LICENSE', 'META-INF/DEPENDENCIES']
+           }
+       }
+   }
+   ```
+
+3. Gib beim Android-Build den absoluten, lokalen Pfad zum ZIP oder `lib`-Ordner an:
+
+   ```bash
+   cd android
+   ./gradlew :app:assembleDebug -PzebraLinkOsSdk="/pfad/zum/zebra-linkos-mpsdk-android-v2-17-5585.zip"
+   ```
+
+Alternativ ist die Umgebungsvariable `ZEBRA_LINK_OS_SDK` möglich. Für Android Studio kannst du `zebraLinkOsSdk` in deiner persönlichen Datei `~/.gradle/gradle.properties` setzen. Der Gradle-Wert hat Vorrang. Beim ZIP entpackt Gradle nur die benötigten JARs in sein Build-Verzeichnis. Ohne SDK, bei fehlenden Dateien oder falscher Version stoppt der Build mit einer Meldung.
+
+Vor der Weitergabe einer integrierten App die Lizenzbedingungen prüfen. Der Druckablauf bleibt klassisches Bluetooth; BLE und TLS werden durch diese Einstellung nicht eingeschaltet.
+
 ## Verwendung
 
 ```ts
@@ -70,13 +99,9 @@ Unter iOS und im Browser melden `discover`, `connect` und `print`, dass Bluetoot
 ```bash
 npm ci
 npm test
-npm run verify:android
+ZEBRA_LINK_OS_SDK="/pfad/zum/zebra-linkos-mpsdk-android-v2-17-5585.zip" npm run verify:android
 ```
 
 Die [Android-Beispiel-App](example/README.md) testet den Ablauf mit einem gekoppelten Drucker. Ein echter Drucktest braucht ein Android-Gerät und einen Zebra-Drucker. Die iOS-Registrierung kann auf einem Mac mit Xcode und CocoaPods über `npm run verify:ios` gebaut werden. Unter iOS mit Capacitor 8.5 ist CocoaPods vorgesehen; das Swift-Package-Manifest bleibt auf Capacitor 9 ausgelegt.
 
-Die vorhandene Herstellerbibliothek Link-OS 2.14.5198 bleibt unverändert. Ein SDK-Wechsel sollte mit den eingesetzten Druckermodellen getestet und vor einer Weitergabe auf die Lizenzbedingungen geprüft werden.
-
 Das Projekt ist ein Fork von [phparch/capacitor-zebra-print-bt](https://github.com/phparch/capacitor-zebra-print-bt), das auf [cleversolutions/zebraCapacitor](https://github.com/cleversolutions/zebraCapacitor) aufbaut.
-
-Zebra listet für Android inzwischen [Link-OS 2.17.5585](https://www.zebra.com/gb/en/support-downloads/software/printer-software/link-os-multiplatform-sdk.html). Das ist ein separater Herstellerdownload. Vor einem Tausch die Bedingungen des Android-SDK und die Kompatibilität mit dem konkreten Drucker prüfen.
