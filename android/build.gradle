@@ -4,7 +4,10 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.4.1'
+        // In einer App gilt die AGP-Version des Hostprojekts.
+        if (project == rootProject) {
+            classpath 'com.android.tools.build:gradle:8.13.0'
+        }
     }
 }
 
@@ -12,10 +15,10 @@ apply plugin: 'com.android.library'
 
 android {
     namespace = 'com.iparq.plugins.capacitor.zebra.bt'
-    compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37
+    compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
 
     defaultConfig {
-        minSdk = rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26
+        minSdk = rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
     }
 
     compileOptions {

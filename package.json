@@ -41,14 +41,14 @@
     "prepare": "npm run build"
   },
   "devDependencies": {
-    "@capacitor/android": "9.0.0",
-    "@capacitor/core": "9.0.0",
-    "@capacitor/ios": "9.0.0",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
     "rollup": "4.70.0",
     "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "@capacitor/core": "^9.0.0"
+    "@capacitor/core": ">=8.5.1 <10.0.0"
   },
   "capacitor": {
     "ios": {
@@ -60,6 +60,6 @@
   },
   "homepage": "https://github.com/RobinGru/capacitor-zebra-print-bt",
   "engines": {
-    "node": ">=24"
+    "node": ">=22.12.0"
   }
 }

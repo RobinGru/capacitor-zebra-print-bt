@@ -4,10 +4,12 @@ Capacitor-Plugin für den Bluetooth-Druck mit Zebra-Geräten unter Android. Es l
 
 ## Voraussetzungen
 
-- Capacitor **9**, Node.js **24** oder neuer.
-- Für den Android-Build: JDK **21**, Android SDK **37**, Gradle **9.8.2** (per Wrapper) und Android Gradle Plugin **9.4.1**.
-- Android **8.0** (API 26) oder neuer. Den Drucker zuerst in den Android-Einstellungen koppeln.
+- Capacitor **8.5.1 bis 9.x**. Node.js **22.12+** mit Capacitor 8 bzw. **24+** mit Capacitor 9.
+- Für Android: JDK **21**. Die App verwendet ihre eigene Android-Buildkonfiguration (SDK **36** bei Capacitor 8.5, SDK **37** bei 9). Der eigenständige Plugin-Build nutzt Capacitor 8.6.3, Gradle **8.14.3** und Android Gradle Plugin **8.13.0**.
+- Android **7.0** (API 24) oder neuer mit Capacitor 8.5; mit Capacitor 9 gilt Android **8.0** (API 26) als Mindestversion. Den Drucker zuerst in den Android-Einstellungen koppeln.
 - Android 12 oder neuer fragt beim Auflisten oder Verbinden nach Zugriff auf Geräte in der Nähe. Das Plugin verlangt keinen Standortzugriff. Die mitgelieferte Zebra-Bibliothek benötigt beim Verbindungsaufbau auch die Bluetooth-Scan-Berechtigung, weil sie eine eventuell laufende Suche abbricht.
+
+Capacitor 8.5.0 wird wegen eines [bekannten Sicherheitsproblems](https://github.com/advisories/GHSA-rvm3-566m-v7fv) nicht unterstützt. Unter 8.x empfehlen wir den aktuellen 8.x-Patchstand.
 
 ## Aus diesem Fork installieren
 
@@ -20,7 +22,7 @@ npm ci
 npm pack
 ```
 
-Installiere die erzeugte Datei in deiner Capacitor-9-App und synchronisiere Android:
+Installiere die erzeugte Datei in deiner Capacitor-App (8.5.1 oder neuer, bis 9.x) und synchronisiere Android:
 
 ```bash
 npm install /pfad/zur/capacitor-zebra-print-bt-1.0.0.tgz
@@ -69,8 +71,10 @@ npm test
 npm run verify:android
 ```
 
-Die [Android-Beispiel-App](example/README.md) testet den Ablauf mit einem gekoppelten Drucker. Ein echter Drucktest braucht ein Android-Gerät und einen Zebra-Drucker. Die iOS-Registrierung kann auf einem Mac mit Xcode und CocoaPods über `npm run verify:ios` gebaut werden.
+Die [Android-Beispiel-App](example/README.md) testet den Ablauf mit einem gekoppelten Drucker. Ein echter Drucktest braucht ein Android-Gerät und einen Zebra-Drucker. Die iOS-Registrierung kann auf einem Mac mit Xcode und CocoaPods über `npm run verify:ios` gebaut werden. Unter iOS mit Capacitor 8.5 ist CocoaPods vorgesehen; das Swift-Package-Manifest bleibt auf Capacitor 9 ausgelegt.
 
 Die vorhandene Herstellerbibliothek Link-OS 2.14.5198 bleibt unverändert. Ein SDK-Wechsel sollte mit den eingesetzten Druckermodellen getestet und vor einer Weitergabe auf die Lizenzbedingungen geprüft werden.
 
 Das Projekt ist ein Fork von [phparch/capacitor-zebra-print-bt](https://github.com/phparch/capacitor-zebra-print-bt), das auf [cleversolutions/zebraCapacitor](https://github.com/cleversolutions/zebraCapacitor) aufbaut.
+
+Zebra listet für Android inzwischen [Link-OS 2.17.5585](https://www.zebra.com/gb/en/support-downloads/software/printer-software/link-os-multiplatform-sdk.html). Das ist ein separater Herstellerdownload. Vor einem Tausch die Bedingungen des Android-SDK und die Kompatibilität mit dem konkreten Drucker prüfen.

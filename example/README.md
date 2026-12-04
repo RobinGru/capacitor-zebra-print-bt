@@ -1,6 +1,6 @@
 # Android-Beispiel: Zebra-Drucker
 
-Vom Repository-Stamm aus:
+Die Beispiel-App nutzt Capacitor 8.6.3; das Plugin unterstützt auch gepatchte 8.5-Versionen. Vom Repository-Stamm aus:
 
 ```bash
 npm ci
