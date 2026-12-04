@@ -1,64 +1,71 @@
-# Zebra-Drucker für Capacitor
+# Zebra-Bluetooth-Druck für Capacitor
 
-Capacitor-Plugin für den Bluetooth-Druck mit Zebra-Geräten unter Android. Es listet bereits gekoppelte Bluetooth-Geräte, verbindet sich per MAC-Adresse und sendet CPCL-Druckdaten. Es gibt keinen BLE-Scan und keinen nativen Druck unter iOS oder im Browser.
+CPCL-Etiketten von einer Capacitor-App auf einen bereits gekoppelten Zebra-Drucker senden. Der Druck läuft **unter Android über klassisches Bluetooth**. Das Plugin startet keinen BLE-Scan und druckt weder unter iOS noch im Browser.
 
-## Voraussetzungen
+**Für Android brauchst du [Zebra Link-OS 2.17.5585 separat](#zebra-link-os-2175585-separat-bereitstellen).** Weder das Repository noch das npm-Paket enthalten Zebra-Herstellerbibliotheken.
 
-- Capacitor **8.5.1 bis 9.x**. Node.js **22.12+** mit Capacitor 8 bzw. **24+** mit Capacitor 9.
-- Für Android: JDK **21**. Die App verwendet ihre eigene Android-Buildkonfiguration (SDK **36** bei Capacitor 8.5, SDK **37** bei 9). Der eigenständige Plugin-Build nutzt Capacitor 8.6.3, Gradle **8.14.3** und Android Gradle Plugin **8.13.0**.
-- Android **7.0** (API 24) oder neuer mit Capacitor 8.5; mit Capacitor 9 gilt Android **8.0** (API 26) als Mindestversion. Den Drucker zuerst in den Android-Einstellungen koppeln.
-- Android 12 oder neuer fragt beim Auflisten oder Verbinden nach Zugriff auf Geräte in der Nähe. Das Plugin verlangt keinen Standortzugriff. Die mitgelieferte Zebra-Bibliothek benötigt beim Verbindungsaufbau auch die Bluetooth-Scan-Berechtigung, weil sie eine eventuell laufende Suche abbricht.
+## Kompatibilität
 
-Capacitor 8.5.0 wird wegen eines [bekannten Sicherheitsproblems](https://github.com/advisories/GHSA-rvm3-566m-v7fv) nicht unterstützt. Unter 8.x empfehlen wir den aktuellen 8.x-Patchstand.
+| | Capacitor 8.5.1 bis 8.x | Capacitor 9.x |
+| --- | --- | --- |
+| Node.js | 22.12 oder neuer | 24 oder neuer |
+| JDK | 21 | 21 |
+| Android-Gerät | Android 7.0 (API 24) oder neuer | Android 8.0 (API 26) oder neuer |
+| Android-Compile-SDK der App | 36 bei Capacitor 8.5 | 37 |
 
-## Aus diesem Fork installieren
+Verwende den aktuellen Patchstand deiner Capacitor-Version. Capacitor 8.5.0 ist wegen eines [bekannten Sicherheitsproblems](https://github.com/advisories/GHSA-rvm3-566m-v7fv) ausgeschlossen.
 
-Installiere ein Paket aus diesem Repository, nicht blind das gleichnamige Paket aus der öffentlichen npm-Registry. Erzeuge das Paket aus der gewünschten Revision:
+## Installation
 
-```bash
-git clone https://github.com/RobinGru/capacitor-zebra-print-bt.git
-cd capacitor-zebra-print-bt
-npm ci
-npm pack
-```
+1. **Plugin aus diesem Repository packen.** Das gleichnamige Paket in der öffentlichen npm-Registry ist kein Ersatz für diesen Stand.
 
-Installiere die erzeugte Datei in deiner Capacitor-App (8.5.1 oder neuer, bis 9.x) und synchronisiere Android:
+   ```bash
+   git clone https://github.com/RobinGru/capacitor-zebra-print-bt.git
+   cd capacitor-zebra-print-bt
+   npm ci
+   npm pack
+   ```
 
-```bash
-npm install /pfad/zur/capacitor-zebra-print-bt-1.0.0.tgz
-npx cap sync android
-```
+2. **Das erzeugte Paket in deiner Capacitor-App installieren** und das vorhandene Android-Projekt synchronisieren:
+
+   ```bash
+   npm install /pfad/zur/capacitor-zebra-print-bt-1.0.0.tgz
+   npx cap sync android
+   ```
+
+3. **Zebra-SDK einrichten**, bevor du die Android-App baust.
 
 ## Zebra Link-OS 2.17.5585 separat bereitstellen
 
-Das Repository und das npm-Paket enthalten **keine Zebra-Herstellerbibliotheken**. JavaScript und TypeScript lassen sich ohne das SDK bauen. Für jeden Android-Build braucht man das separat bezogene **Link-OS Android SDK 2.17.5585**.
+Lade unter **Android** die Datei `zebra-linkos-mpsdk-android-v2-17-5585.zip` von [Zebras SDK-Downloadseite](https://www.zebra.com/gb/en/support-downloads/software/printer-software/link-os-multiplatform-sdk.html) herunter. Bewahre die ZIP außerhalb des Repositorys auf. Alternativ kannst du den entpackten Ordner `Link-OS_SDK/Android/v2.17.5585/lib` verwenden. Für den reinen JavaScript- oder TypeScript-Build ist das SDK nicht nötig.
 
-1. Lade das Android-ZIP [bei Zebra](https://www.zebra.com/gb/en/support-downloads/software/printer-software/link-os-multiplatform-sdk.html) herunter. Bewahre es außerhalb des Git-Repositories auf. Alternativ kannst du den enthaltenen Ordner `Link-OS_SDK/Android/v2.17.5585/lib` verwenden.
-2. Ergänze im App-Modul `android/app/build.gradle` innerhalb des vorhandenen `android`-Blocks die folgenden Verpackungseinstellungen. Dadurch werden gleichnamige Lizenz- und Metadatendateien aus den Hersteller-JARs zusammengeführt.
+Ergänze in **`android/app/build.gradle`** die folgenden Einstellungen **im vorhandenen `android { ... }`-Block**. Dadurch werden gleichnamige Lizenz- und Metadatendateien aus den SDK-JARs zusammengeführt.
 
-   ```groovy
-   android {
-       packagingOptions {
-           resources {
-               merges += ['META-INF/LICENSE.txt', 'META-INF/NOTICE.txt',
-                          'META-INF/NOTICE', 'META-INF/LICENSE', 'META-INF/DEPENDENCIES']
-           }
-       }
-   }
-   ```
+```groovy
+android {
+    packagingOptions {
+        resources {
+            merges += ['META-INF/LICENSE.txt', 'META-INF/NOTICE.txt',
+                       'META-INF/NOTICE', 'META-INF/LICENSE', 'META-INF/DEPENDENCIES']
+        }
+    }
+}
+```
 
-3. Gib beim Android-Build den absoluten, lokalen Pfad zum ZIP oder `lib`-Ordner an:
+Baue dann die App mit dem absoluten Pfad zum Android-ZIP oder zum entpackten `lib`-Ordner:
 
-   ```bash
-   cd android
-   ./gradlew :app:assembleDebug -PzebraLinkOsSdk="/pfad/zum/zebra-linkos-mpsdk-android-v2-17-5585.zip"
-   ```
+```bash
+cd android
+./gradlew :app:assembleDebug -PzebraLinkOsSdk="/pfad/zum/zebra-linkos-mpsdk-android-v2-17-5585.zip"
+```
 
-Alternativ ist die Umgebungsvariable `ZEBRA_LINK_OS_SDK` möglich. Für Android Studio kannst du `zebraLinkOsSdk` in deiner persönlichen Datei `~/.gradle/gradle.properties` setzen. Der Gradle-Wert hat Vorrang. Beim ZIP entpackt Gradle nur die benötigten JARs in sein Build-Verzeichnis. Ohne SDK, bei fehlenden Dateien oder falscher Version stoppt der Build mit einer Meldung.
+Für Android Studio kannst du `zebraLinkOsSdk=/absoluter/pfad/zum/sdk.zip` in deiner persönlichen `~/.gradle/gradle.properties` hinterlegen. Alternativ nutze die Umgebungsvariable `ZEBRA_LINK_OS_SDK`. Wenn beides gesetzt ist, hat die Gradle-Eigenschaft Vorrang. Prüfe vor der Weitergabe einer integrierten App die Lizenzbedingungen von Zebra.
 
-Vor der Weitergabe einer integrierten App die Lizenzbedingungen prüfen. Der Druckablauf bleibt klassisches Bluetooth; BLE und TLS werden durch diese Einstellung nicht eingeschaltet.
+## Erster Testdruck
 
-## Verwendung
+Kopple den Drucker in den Android-Einstellungen. Ab Android 12 kann die App die Berechtigung **Geräte in der Nähe** anfordern. Das Plugin benötigt keinen Standortzugriff. Die separat bereitgestellte Zebra-Bibliothek benötigt beim Verbindungsaufbau auch die Bluetooth-Scan-Berechtigung, weil sie eine eventuell laufende Suche abbricht. Das Plugin selbst startet keinen Scan.
+
+Ersetze im Beispiel die MAC-Adresse durch die deines Druckers:
 
 ```ts
 import { CapacitorZebraPrinterBT as zebra } from 'capacitor-zebra-print-bt';
@@ -72,13 +79,14 @@ if (!success) throw new Error('Verbindung fehlgeschlagen.');
 
 try {
   const status = await zebra.printerStatus();
-  if (status.isReadyToPrint) {
-    await zebra.print({ cpcl: '! 0 200 200 210 1\r\nTEXT 4 0 20 30 Test\r\nFORM\r\nPRINT\r\n' });
-  }
+  if (!status.isReadyToPrint) throw new Error('Drucker ist nicht druckbereit.');
+  await zebra.print({ cpcl: '! 0 200 200 210 1\r\nTEXT 4 0 20 30 Test\r\nFORM\r\nPRINT\r\n' });
 } finally {
   await zebra.disconnect();
 }
 ```
+
+### API im Überblick
 
 | Methode | Verhalten |
 | --- | --- |
@@ -90,9 +98,13 @@ try {
 | `disconnect()` | Schließt die aktuelle Verbindung. |
 | `echo({ value })` | Gibt den Wert für einen einfachen Integrationstest zurück. |
 
-Wenn eine Statusabfrage oder Datenübertragung scheitert, wird die Verbindung verworfen. Verbinde den Drucker danach neu. Ein fehlgeschlagener Druck wird nicht automatisch wiederholt, da der Drucker bereits einen Teil der Daten erhalten haben kann.
-
 Unter iOS und im Browser melden `discover`, `connect` und `print`, dass Bluetooth-Druck nicht verfügbar ist. Die Statusmethoden melden keine Verbindung.
+
+### Wenn etwas nicht funktioniert
+
+- **Gradle meldet ein fehlendes SDK, fehlende JARs oder eine falsche Version:** Prüfe den lokalen Pfad und ob du das Android-Paket **2.17.5585** verwendest.
+- **Der Drucker erscheint nicht:** Prüfe die Kopplung in Android und die Berechtigung „Geräte in der Nähe“. `discover()` zeigt gekoppelte Geräte an und sucht nicht nach neuen.
+- **Statusabfrage oder Übertragung scheitert:** Das Plugin verwirft die Verbindung. Verbinde den Drucker neu. Prüfe vor dem Wiederholen eines Drucks, ob das Etikett bereits ausgegeben wurde. Das Plugin wiederholt Druckaufträge nicht automatisch.
 
 ## Entwicklung
 
@@ -102,6 +114,14 @@ npm test
 ZEBRA_LINK_OS_SDK="/pfad/zum/zebra-linkos-mpsdk-android-v2-17-5585.zip" npm run verify:android
 ```
 
-Die [Android-Beispiel-App](example/README.md) testet den Ablauf mit einem gekoppelten Drucker. Ein echter Drucktest braucht ein Android-Gerät und einen Zebra-Drucker. Die iOS-Registrierung kann auf einem Mac mit Xcode und CocoaPods über `npm run verify:ios` gebaut werden. Unter iOS mit Capacitor 8.5 ist CocoaPods vorgesehen; das Swift-Package-Manifest bleibt auf Capacitor 9 ausgelegt.
+Der eigenständige Android-Build verwendet Capacitor 8.6.3, Gradle 8.14.3 und Android Gradle Plugin 8.13.0. In einer App gilt die Android-Buildkonfiguration der App.
 
-Das Projekt ist ein Fork von [phparch/capacitor-zebra-print-bt](https://github.com/phparch/capacitor-zebra-print-bt), das auf [cleversolutions/zebraCapacitor](https://github.com/cleversolutions/zebraCapacitor) aufbaut.
+Die [Android-Beispiel-App](example/README.md) zeigt den vollständigen Ablauf. Ein echter Drucktest braucht ein Android-Gerät und einen gekoppelten Zebra-Drucker. Die iOS-Registrierung lässt sich auf einem Mac mit Xcode und CocoaPods per `npm run verify:ios` bauen; sie bietet keinen Bluetooth-Druck. Für Capacitor 8.5 ist CocoaPods vorgesehen, das Swift-Package-Manifest ist auf Capacitor 9 ausgelegt.
+
+## Änderungen aus dem Original übernehmen
+
+Dieser Fork basiert auf [phparch/capacitor-zebra-print-bt](https://github.com/phparch/capacitor-zebra-print-bt), das wiederum auf [cleversolutions/zebraCapacitor](https://github.com/cleversolutions/zebraCapacitor) aufbaut.
+
+**Nicht „Sync fork“ ausführen.** Das Original enthält noch die alte Zebra-JAR. Ein Merge der Original-Historie kann diese Datei in der Historie wieder erreichbar machen, selbst wenn sie im aktuellen Dateibaum nicht auftaucht. Ein erzwungener Abgleich kann außerdem Änderungen dieses Forks überschreiben. Übernimm stattdessen nur geprüfte Codeänderungen einzeln, ohne Herstellerdateien und ohne die Original-Historie zu mergen.
+
+Falls dein lokaler Klon noch von vor der Historienbereinigung stammt, klone das Repository neu, bevor du Änderungen pushst.
