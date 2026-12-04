@@ -39,7 +39,9 @@ public class PrinterSessionTest {
         session.connect(ADDRESS, printer);
         assertSame(printer.statusError, assertThrows(IOException.class, session::readStatus));
         assertEquals(1, printer.statusReads);
-        assertTrue(session.isConnected());
+        assertEquals(1, printer.closes);
+        assertFalse(session.isConnected());
+        assertNull(session.readStatus());
     }
 
     @Test
@@ -68,19 +70,87 @@ public class PrinterSessionTest {
         assertEquals(1, printer.closes);
     }
 
+    @Test
+    public void connectThatNeverOpensClosesTheCandidateAndDoesNotSaveIt() {
+        FakeTransport printer = new FakeTransport();
+        printer.connectsOnOpen = false;
+        assertThrows(IllegalStateException.class, () -> session.connect(ADDRESS, printer));
+        assertEquals(1, printer.closes);
+        assertFalse(session.isConnected());
+        assertFalse(session.isConnectedTo(ADDRESS));
+    }
+
+    @Test
+    public void lostLinkDoesNotReadStatusOrWriteAndCanBeReplaced() throws IOException {
+        FakeTransport printer = new FakeTransport();
+        session.connect(ADDRESS, printer);
+        printer.connected = false;
+        assertNull(session.readStatus());
+        assertEquals(0, printer.statusReads);
+        assertThrows(IllegalStateException.class, () -> session.print("PRINT"));
+        assertEquals(0, printer.writes);
+        FakeTransport replacement = new FakeTransport();
+        session.connect(ADDRESS, replacement);
+        assertEquals(1, printer.closes);
+        assertTrue(session.isConnectedTo(ADDRESS));
+    }
+
+    @Test
+    public void failedWriteClearsTheSessionWithoutAutomaticallyRetrying() throws IOException {
+        FakeTransport printer = new FakeTransport();
+        session.connect(ADDRESS, printer);
+        printer.writeError = new IOException("write failure");
+        assertSame(printer.writeError, assertThrows(IOException.class, () -> session.print("PRINT")));
+        assertEquals(1, printer.writes);
+        assertNull(printer.written);
+        assertEquals(1, printer.closes);
+        assertFalse(session.isConnected());
+        assertThrows(IllegalStateException.class, () -> session.print("PRINT"));
+        assertEquals(1, printer.writes);
+        FakeTransport replacement = new FakeTransport();
+        session.connect(ADDRESS, replacement);
+        session.print("PRINT");
+        assertArrayEquals("PRINT".getBytes(StandardCharsets.UTF_8), replacement.written);
+    }
+
+    @Test
+    public void invalidPrintInputDoesNotTouchTheTransport() throws IOException {
+        FakeTransport printer = new FakeTransport();
+        session.connect(ADDRESS, printer);
+        assertThrows(IllegalArgumentException.class, () -> session.print(null));
+        assertThrows(IllegalArgumentException.class, () -> session.print(""));
+        assertThrows(IllegalArgumentException.class, () -> session.print(" \t\n"));
+        assertEquals(0, printer.writes);
+    }
+
+    @Test
+    public void cleanupErrorDoesNotReplaceTheOriginalTransportFailure() throws IOException {
+        FakeTransport printer = new FakeTransport();
+        session.connect(ADDRESS, printer);
+        printer.statusError = new IOException("status failure");
+        printer.closeError = new IOException("close failure");
+        IOException result = assertThrows(IOException.class, session::readStatus);
+        assertSame(printer.statusError, result);
+        assertArrayEquals(new Throwable[] { printer.closeError }, result.getSuppressed());
+        assertFalse(session.isConnected());
+    }
+
     private static final class FakeTransport implements PrinterSession.Transport<String, IOException> {
 
         boolean connected;
+        boolean connectsOnOpen = true;
         IOException openError;
         IOException closeError;
         IOException statusError;
+        IOException writeError;
         int closes;
         int statusReads;
+        int writes;
         byte[] written;
 
         @Override
         public void open() throws IOException {
-            connected = true;
+            connected = connectsOnOpen;
             if (openError != null) {
                 throw openError;
             }
@@ -101,7 +171,11 @@ public class PrinterSessionTest {
         }
 
         @Override
-        public void write(byte[] bytes) {
+        public void write(byte[] bytes) throws IOException {
+            writes++;
+            if (writeError != null) {
+                throw writeError;
+            }
             written = bytes;
         }
 

@@ -62,7 +62,15 @@ final class PrinterSession<S, E extends Exception> {
     }
 
     S readStatus() throws E {
-        return isConnected() ? transport.readStatus() : null;
+        if (!isConnected()) {
+            return null;
+        }
+        try {
+            return transport.readStatus();
+        } catch (Exception failure) {
+            clearAfterFailure(failure);
+            throw failure;
+        }
     }
 
     void print(String cpcl) throws E {
@@ -72,6 +80,22 @@ final class PrinterSession<S, E extends Exception> {
         if (!isConnected()) {
             throw new IllegalStateException("Kein Drucker verbunden.");
         }
-        transport.write(cpcl.getBytes(StandardCharsets.UTF_8));
+        try {
+            transport.write(cpcl.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception failure) {
+            // Der Drucker kann einen Teil der Daten erhalten haben. Nie automatisch wiederholen.
+            clearAfterFailure(failure);
+            throw failure;
+        }
+    }
+
+    private void clearAfterFailure(Exception failure) {
+        try {
+            disconnect();
+        } catch (Exception cleanupFailure) {
+            if (cleanupFailure != failure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+        }
     }
 }

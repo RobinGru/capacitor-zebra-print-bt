@@ -36,6 +36,7 @@ public class CapacitorZebraPrinterBTPlugin extends Plugin {
     private static final String CONNECT = "bluetoothConnect";
     private static final String SCAN = "bluetoothScan";
     private final PrinterSession<PrinterStatus, Exception> session = new PrinterSession<>();
+    private final PermissionRequestGate<PluginCall> permissionRequests = new PermissionRequestGate<>();
     private volatile boolean destroyed;
 
     @PluginMethod
@@ -51,7 +52,7 @@ public class CapacitorZebraPrinterBTPlugin extends Plugin {
             return;
         }
         if (!hasBluetoothPermission(CONNECT)) {
-            requestPermissionForAlias(CONNECT, call, "discoverPermissionCallback");
+            requestBluetoothPermissions(call, "discoverPermissionCallback", CONNECT);
             return;
         }
         listPairedDevices(call);
@@ -60,7 +61,7 @@ public class CapacitorZebraPrinterBTPlugin extends Plugin {
     @PermissionCallback
     private void discoverPermissionCallback(PluginCall call) {
         execute(() -> {
-            if (isActive(call) && requireBluetoothPermission(call, CONNECT)) {
+            if (permissionRequests.finish(call) && isActive(call) && requireBluetoothPermission(call, CONNECT)) {
                 listPairedDevices(call);
             }
         });
@@ -104,7 +105,7 @@ public class CapacitorZebraPrinterBTPlugin extends Plugin {
         }
         // The bundled Zebra SDK calls cancelDiscovery when opening a connection.
         if (!hasBluetoothPermission(CONNECT) || !hasBluetoothPermission(SCAN)) {
-            requestPermissionForAliases(new String[] { CONNECT, SCAN }, call, "connectPermissionCallback");
+            requestBluetoothPermissions(call, "connectPermissionCallback", CONNECT, SCAN);
             return;
         }
         connectToPrinter(call, address);
@@ -113,7 +114,12 @@ public class CapacitorZebraPrinterBTPlugin extends Plugin {
     @PermissionCallback
     private void connectPermissionCallback(PluginCall call) {
         execute(() -> {
-            if (!isActive(call) || !requireBluetoothPermission(call, CONNECT) || !requireBluetoothPermission(call, SCAN)) {
+            if (
+                !permissionRequests.finish(call) ||
+                !isActive(call) ||
+                !requireBluetoothPermission(call, CONNECT) ||
+                !requireBluetoothPermission(call, SCAN)
+            ) {
                 return;
             }
             String address = getValidatedAddress(call);
@@ -138,9 +144,8 @@ public class CapacitorZebraPrinterBTPlugin extends Plugin {
     private void connectToPrinter(PluginCall call, String address) {
         try {
             requireBluetoothAdapter();
-            if (!session.isConnectedTo(address)) {
-                session.connect(address, new ZebraTransport(address));
-            }
+            // Eine explizite Verbindung öffnet den Transport neu, auch für dieselbe Adresse.
+            session.connect(address, new ZebraTransport(address));
             resolveFlag(call, "success", true);
         } catch (SecurityException error) {
             call.reject("Bluetooth-Berechtigung fehlt.", "BLUETOOTH_PERMISSION_DENIED");
@@ -242,6 +247,25 @@ public class CapacitorZebraPrinterBTPlugin extends Plugin {
             return false;
         }
         return true;
+    }
+
+    private void requestBluetoothPermissions(PluginCall call, String callback, String... aliases) {
+        for (String alias : aliases) {
+            if (!isPermissionDeclared(alias)) {
+                call.reject("Bluetooth-Berechtigung fehlt im Android-Manifest.", "BLUETOOTH_PERMISSION_NOT_DECLARED");
+                return;
+            }
+        }
+        if (!permissionRequests.begin(call)) {
+            call.reject("Eine Bluetooth-Berechtigungsanfrage läuft bereits.", "BLUETOOTH_PERMISSION_PENDING");
+            return;
+        }
+        try {
+            requestPermissionForAliases(aliases, call, callback);
+        } catch (RuntimeException error) {
+            permissionRequests.finish(call);
+            call.reject("Die Bluetooth-Berechtigung konnte nicht angefragt werden.", "BLUETOOTH_PERMISSION_REQUEST_FAILED");
+        }
     }
 
     private boolean hasBluetoothPermission(String alias) {

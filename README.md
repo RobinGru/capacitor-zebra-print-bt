@@ -54,12 +54,14 @@ try {
 | Methode | Verhalten |
 | --- | --- |
 | `discover()` | Gibt bereits gekoppelte Geräte zurück, nicht nur Zebra-Drucker. |
-| `connect({ MACAddress })` | Gibt `{ success: boolean }` zurück. Eine ungültige Adresse oder verweigerte Berechtigung führt zu einem Fehler. |
+| `connect({ MACAddress })` | Öffnet die Verbindung neu, auch bei derselben Adresse. Gibt `{ success: boolean }` zurück. Eine ungültige Adresse oder verweigerte Berechtigung führt zu einem Fehler. |
 | `isConnected()` | Meldet, ob aktuell eine Druckerverbindung besteht. |
 | `printerStatus()` | Liefert Statusfelder bei bestehender Verbindung, sonst `{ connected: false }`. Scheitert die Abfrage, meldet sie einen Fehler. |
 | `print({ cpcl })` | Überträgt nicht leere CPCL-Daten als UTF-8. Die Übertragung ist keine Bestätigung, dass der Drucker das Etikett ausgegeben hat. |
 | `disconnect()` | Schließt die aktuelle Verbindung. |
 | `echo({ value })` | Gibt den Wert für einen einfachen Integrationstest zurück. |
+
+Wenn eine Statusabfrage oder Datenübertragung scheitert, wird die Verbindung verworfen. Verbinde den Drucker danach neu. Ein fehlgeschlagener Druck wird nicht automatisch wiederholt, da der Drucker bereits einen Teil der Daten erhalten haben kann.
 
 Unter iOS und im Browser melden `discover`, `connect` und `print`, dass Bluetooth-Druck nicht verfügbar ist. Die Statusmethoden melden keine Verbindung.
 
